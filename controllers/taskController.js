@@ -61,7 +61,7 @@ exports.create = async (req, res, next) => {
         title: value.title,
         isCompleted: value.isCompleted,
         priority: value.priority,
-        userId:  req.user.id,
+        userId: req.user.id,
       },
     });
 
@@ -98,6 +98,13 @@ exports.index = async (req, res, next) => {
 
     // Retrieve the total number of tasks for pagination.
     const total = await prisma.task.count({ where });
+
+    // Return 404 when the user has no tasks.
+    if (total === 0 && !req.query?.find) {
+      return res.status(404).json({
+        message: "No tasks found.",
+      });
+    }
 
     // Retrieve the requested page with related user information.
     const userTasks = await prisma.task.findMany({
@@ -227,6 +234,7 @@ exports.update = async (req, res, next) => {
     if (value.isCompleted !== undefined) {
       updates.isCompleted = value.isCompleted;
     }
+
     if (value.priority !== undefined) {
       updates.priority = value.priority;
     }
@@ -268,7 +276,6 @@ exports.update = async (req, res, next) => {
     throw error;
   }
 };
-
 
 // 5. DELETE TASK: DELETE /api/tasks/:id
 
@@ -313,6 +320,7 @@ exports.deleteTask = async (req, res, next) => {
     throw error;
   }
 };
+
 // 6. BULK CREATE TASKS: POST /api/tasks/bulk
 exports.bulkCreate = async (req, res, next) => {
   try {
@@ -341,7 +349,7 @@ exports.bulkCreate = async (req, res, next) => {
         title: value.title,
         isCompleted: value.isCompleted,
         priority: value.priority,
-        userId:req.user.id,
+        userId: req.user.id,
       });
     }
 
@@ -364,4 +372,3 @@ exports.bulkCreate = async (req, res, next) => {
     throw error;
   }
 };
-
