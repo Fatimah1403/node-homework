@@ -51,6 +51,7 @@ describe("register a user", () => {
   it("46. it creates the user entry", async () => {
     saveRes = await agent
       .post("/api/users/register")
+      .set("X-Recaptcha-Test", process.env.RECAPTCHA_BYPASS)
       .send(newUser);
 
     expect(saveRes.status).toBe(201);

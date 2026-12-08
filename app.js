@@ -33,7 +33,7 @@ app.use(
 app.use(helmet());
 
 // 3. Parse incoming request data
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 
 // 4. Sanitize incoming request data
