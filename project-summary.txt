@@ -1,17 +1,17 @@
-https://node-homework-khze.onrender.com/
 
 
 Deployment URL:
 https://node-homework-khze.onrender.com/
 
-Additional Feature:
-Interactive REST API documentation using Swagger UI and OpenAPI 3.0.3.
 
-Swagger UI:
-https://node-homework-khze.onrender.com/api-docs/
+### Production Environment
 
-OpenAPI Specification:
-https://node-homework-khze.onrender.com/api-docs.json
+The Swagger enhancement has been deployed to Render.
+
+- [Live Swagger UI](https://node-homework-khze.onrender.com/api-docs/)
+- [OpenAPI JSON](https://node-homework-khze.onrender.com/api-docs.json)
+- [Health Check](https://node-homework-khze.onrender.com/health)
+
 
 Testing Instructions:
 Open Swagger UI, execute the health endpoint, log in using an existing
