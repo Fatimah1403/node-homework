@@ -1,4 +1,6 @@
 const express = require("express");
+const swaggerUi = require("swagger-ui-express");
+const openapi = require("./docs/openapi");
 const prisma = require("./db/prisma");
 const cookieParser = require("cookie-parser");
 
@@ -73,6 +75,26 @@ app.use("/api", timeRouter);
 app.use("/api/users", userRouter);
 app.use("/api/tasks", jwtMiddleware, taskRouter);
 app.use("/api/analytics", jwtMiddleware, analyticsRouter);
+
+// OpenAPI specification
+app.get("/api-docs.json", (req, res) => {
+  res.json(openapi);
+});
+
+// Interactive Swagger documentation
+app.use(
+  "/api-docs",
+  swaggerUi.serve,
+  swaggerUi.setup(openapi, {
+    customSiteTitle: "Task Management API",
+    swaggerOptions: {
+      withCredentials: true,
+      persistAuthorization: false,
+      validatorUrl: null,
+      docExpansion: "none",
+    },
+  }),
+);
 
 
 app.use(notFound);
