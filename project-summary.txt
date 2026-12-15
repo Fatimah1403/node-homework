@@ -1,22 +1,388 @@
+# Node.js Final Project Summary
 
+## Deployment URL
 
-Deployment URL:
 https://node-homework-khze.onrender.com/
 
+## Project Overview
 
-### Production Environment
+This project is a secure Task Management REST API built with Node.js, Express, Prisma, and PostgreSQL. It supports user authentication, task CRUD operations, password hashing, JWT authentication, CSRF protection, request validation, and task ownership verification.
 
-The Swagger enhancement has been deployed to Render.
+Additional backend enhancements include interactive Swagger/OpenAPI documentation, task pagination, searching, sorting, bulk task creation, user analytics, and parameterized raw SQL searching.
 
-- [Live Swagger UI](https://node-homework-khze.onrender.com/api-docs/)
-- [OpenAPI JSON](https://node-homework-khze.onrender.com/api-docs.json)
-- [Health Check](https://node-homework-khze.onrender.com/health)
+## Production Environment
 
+The backend is deployed on Render and uses Neon PostgreSQL for persistent cloud-based data storage.
 
-Testing Instructions:
-Open Swagger UI, execute the health endpoint, log in using an existing
-test account, configure CSRF authorization, and test the task endpoints.
-After logging out, verify that protected requests return 401 Unauthorized.
+- Live Swagger UI: https://node-homework-khze.onrender.com/api-docs/
+- OpenAPI JSON: https://node-homework-khze.onrender.com/api-docs.json
+- Health Check: https://node-homework-khze.onrender.com/health
 
-Detailed Documentation:
+## Authentication and Testing Setup
+
+The task and analytics routes are protected by JWT authentication middleware.
+
+To test authenticated endpoints:
+
+1. Open Swagger UI or Postman.
+2. Execute GET /health to verify backend and database connectivity.
+3. Execute POST /api/users/logon using an existing test account.
+4. Allow the client to retain the HTTP-only JWT authentication cookie.
+5. Copy the returned CSRF token into the X-CSRF-Token header for authenticated write operations. In Swagger, configure this through the csrfAuth authorization field.
+6. Execute the sample requests documented below.
+7. After testing, execute POST /api/users/logoff.
+8. Verify that subsequent protected requests return 401 Unauthorized.
+
+Use demonstration accounts and synthetic data when testing analytics endpoints, since these endpoints retrieve information across multiple users.
+
+## Additional Backend Features
+
+### 1. Interactive Swagger/OpenAPI Documentation
+
+Files:
+- docs/openapi.js
+- docs/SWAGGER.md
+- app.js
+
+Method: GET
+
+Endpoint: /api-docs/
+
+Description:
+
+Integrated Swagger UI using the OpenAPI 3.0.3 specification to provide interactive API documentation. The documentation includes endpoint definitions, request and response schemas, HTTP status codes, and authentication requirements.
+
+Testing instructions:
+
+- Open https://node-homework-khze.onrender.com/api-docs/
+- Execute GET /health.
+- Authenticate using POST /api/users/logon.
+- Configure CSRF authorization.
+- Retrieve tasks using GET /api/tasks.
+- Create, update, and delete demonstration tasks.
+- Log out and verify that protected requests return 401 Unauthorized.
+
+Detailed documentation: docs/SWAGGER.md
+
+The analytics endpoints described below can be tested separately using Postman.
+
+### 2. Task Pagination, Searching, and Sorting
+
+File: controllers/taskController.js
+
+Function: index
+
+Method: GET
+
+Endpoint: /api/tasks
+
+Description:
+
+Retrieves tasks belonging to the authenticated user. Pagination reduces the number of records returned per request, searching supports case-insensitive task-title matching, and sorting allows users to control the order of returned tasks.
+
+Query parameters:
+
+- page: Page number (default: 1).
+- limit: Number of tasks per page (default: 10).
+- find: Optional case-insensitive task-title search term.
+- sortBy: Field used for sorting. Supported fields are title, priority, createdAt, id, and isCompleted. Default: createdAt.
+- sortDirection: asc or desc (default: desc).
+
+Sample requests:
+
+Pagination:
+
+GET /api/tasks?page=1&limit=3
+
+GET /api/tasks?page=2&limit=3
+
+Searching:
+
+GET /api/tasks?find=project
+
+Sorting:
+
+GET /api/tasks?sortBy=title&sortDirection=asc
+
+GET /api/tasks?sortBy=createdAt&sortDirection=desc
+
+Combined request:
+
+GET /api/tasks?page=1&limit=5&find=project&sortBy=title&sortDirection=asc
+
+Expected responses:
+
+- 200 OK: Returns a tasks array and pagination metadata containing page, limit, total, pages, hasNext, and hasPrev.
+- 404 Not Found: The authenticated user has no tasks and no search term was supplied.
+- 200 OK with an empty tasks array: No tasks match the supplied search term.
+- 401 Unauthorized: Authentication is missing or invalid.
+
+Testing instructions:
+
+Create several demonstration tasks and execute the sample requests. Verify that the returned records respect the page size, search term, and requested sorting order. Confirm that only tasks belonging to the authenticated user are returned.
+
+### 3. Bulk Task Creation
+
+File: controllers/taskController.js
+
+Function: bulkCreate
+
+Method: POST
+
+Endpoint: /api/tasks/bulk
+
+Description:
+
+Creates multiple tasks for the authenticated user in a single request. Every task is validated before any database insertion occurs. Validated tasks are inserted using Prisma's createMany operation.
+
+Query parameters: None.
+
+Required headers:
+
+- Content-Type: application/json
+- X-CSRF-Token: Valid CSRF token
+
+A valid JWT authentication cookie is also required.
+
+Sample request body:
+
+```json
+{
+  "tasks": [
+    {
+      "title": "Review API documentation",
+      "isCompleted": false,
+      "priority": "high"
+    },
+    {
+      "title": "Test pagination",
+      "isCompleted": false,
+      "priority": "medium"
+    }
+  ]
+}
+```
+
+Expected successful response (201 Created):
+
+```json
+{
+  "message": "success!",
+  "tasksCreated": 2,
+  "totalRequested": 2
+}
+```
+
+Expected error responses:
+
+- 400 Bad Request: The tasks array is empty, missing, or contains invalid task data.
+- 401 Unauthorized: Authentication is missing or invalid.
+
+Testing instructions:
+
+1. Authenticate and configure CSRF authorization.
+2. Execute POST /api/tasks/bulk with the sample request body.
+3. Verify that tasksCreated and totalRequested both equal 2.
+4. Execute GET /api/tasks to confirm that the new tasks were persisted.
+5. Submit an empty tasks array to verify that validation returns 400 Bad Request.
+
+### 4. Paginated Users with Task Statistics
+
+File: controllers/analyticsController.js
+
+Function: getUsersWithStats
+
+Method: GET
+
+Endpoint: /api/analytics/users
+
+Description:
+
+Retrieves a paginated list of users together with their total task counts and up to five incomplete task IDs per user. Users are ordered by account creation date, with the newest users appearing first.
+
+The response includes user ID, name, email, creation date, task counts, and incomplete task IDs. Passwords and password hashes are excluded.
+
+Query parameters:
+
+- page: Page number (default: 1).
+- limit: Number of users per page (default: 10).
+
+Sample requests:
+
+GET /api/analytics/users
+
+GET /api/analytics/users?page=1&limit=5
+
+GET /api/analytics/users?page=2&limit=5
+
+Expected response:
+
+200 OK with a users array and pagination metadata containing page, limit, total, pages, hasNext, and hasPrev.
+
+Each user record includes _count.Task for the total number of tasks and a Task array containing up to five incomplete task IDs.
+
+Testing instructions:
+
+1. Authenticate using a demonstration account in a test environment.
+2. Execute GET /api/analytics/users?page=1&limit=5.
+3. Verify that no more than five users are returned.
+4. Confirm that each user record contains task statistics.
+5. Change the page parameter and verify that the pagination metadata updates appropriately.
+6. Verify that unauthenticated requests return 401 Unauthorized.
+
+### 5. Individual User Analytics
+
+File: controllers/analyticsController.js
+
+Function: getUserAnalytics
+
+Method: GET
+
+Endpoint: /api/analytics/users/:id
+
+Description:
+
+Provides task analytics for a specified user using Prisma aggregation and relational queries.
+
+The response contains:
+
+- taskStats: Task counts grouped by completion status.
+- recentTasks: Up to ten recently created tasks, ordered from newest to oldest.
+- weeklyProgress: Task creation activity during the preceding seven days, grouped by creation timestamp.
+
+Path parameter:
+
+- id: Positive integer representing an existing user's ID.
+
+Query parameters: None.
+
+Sample requests:
+
+GET /api/analytics/users/1
+
+GET /api/analytics/users/abc
+
+GET /api/analytics/users/0
+
+Replace 1 with the ID of an existing demonstration user.
+
+Expected responses:
+
+- 200 OK: Returns taskStats, recentTasks, and weeklyProgress.
+- 400 Bad Request: Invalid user ID.
+- 404 Not Found: The specified user does not exist.
+- 401 Unauthorized: Authentication is missing or invalid.
+
+Testing instructions:
+
+1. Authenticate in a test environment.
+2. Obtain an existing demonstration user's ID.
+3. Execute GET /api/analytics/users/:id using that ID.
+4. Verify the completed and incomplete task counts.
+5. Verify that recentTasks contains no more than ten records.
+6. Confirm that weeklyProgress contains task creation timestamps within the preceding seven days.
+7. Submit an invalid ID and verify the 400 response.
+8. Submit a valid positive integer that does not correspond to an existing user and verify the 404 response.
+
+### 6. Raw SQL Task Search
+
+File: controllers/analyticsController.js
+
+Function: searchTasks
+
+Method: GET
+
+Endpoint: /api/analytics/tasks/search
+
+Description:
+
+Implements case-insensitive task searching using parameterized raw SQL through Prisma's $queryRaw method.
+
+The SQL query joins the tasks and users tables and searches both task titles and user names.
+
+Search results are ranked in the following order:
+
+1. Exact task-title matches.
+2. Task titles beginning with the search term.
+3. Other matching task titles or user names.
+
+Within each ranking category, newer tasks appear first.
+
+Parameterized SQL values are used to mitigate SQL injection risks.
+
+Query parameters:
+
+- q: Required search term containing at least two characters.
+- limit: Maximum number of returned results (default: 20, maximum: 100).
+
+Sample requests:
+
+GET /api/analytics/tasks/search?q=project
+
+GET /api/analytics/tasks/search?q=review&limit=5
+
+GET /api/analytics/tasks/search?q=PROJECT&limit=10
+
+GET /api/analytics/tasks/search?q=a
+
+Expected responses:
+
+- 200 OK: Returns results, query, and count.
+- 400 Bad Request: The search term contains fewer than two characters.
+- 401 Unauthorized: Authentication is missing or invalid.
+
+Testing instructions:
+
+1. Authenticate in a test environment containing demonstration users and tasks.
+2. Create tasks containing known search terms.
+3. Execute the sample search requests.
+4. Verify that matching task titles and user names are returned.
+5. Compare uppercase and lowercase search terms to verify case-insensitive matching.
+6. Verify that the returned count does not exceed the requested limit.
+7. Submit a one-character search term and verify the 400 response.
+
+## Security Considerations
+
+The application includes:
+
+- Password hashing.
+- HTTP-only JWT authentication cookies.
+- CSRF protection for authenticated write operations.
+- Protected task and analytics routes.
+- Joi request validation.
+- Task ownership verification for standard task CRUD operations.
+- Parameterized raw SQL queries.
+- Helmet security headers.
+- Rate limiting.
+- reCAPTCHA verification.
+
+The analytics endpoints are protected by JWT authentication but currently provide cross-user reporting functionality. Separate administrator-level authorization is a potential future security enhancement. Analytics testing should therefore use demonstration accounts and synthetic data.
+
+## Testing and Verification
+
+Previously completed automated and manual testing:
+
+- Assignment 10 regression tests: 54 passed.
+- Custom automated tests: 39 passed across 3 test suites.
+- Total automated test executions: 93 passed.
+- Manual Swagger API checks: 12 passed.
+
+Testing tools:
+
+- Jest
+- Supertest
+- Swagger UI
+- Postman
+
+Detailed Swagger implementation and testing documentation:
+
 docs/SWAGGER.md
+
+## Future Improvements
+
+Potential future enhancements include:
+
+- Role-based access control for cross-user analytics.
+- Adding analytics endpoints to the OpenAPI specification.
+- Shared task backlog with concurrency-safe task claiming.
+- Additional analytics integration and authorization tests.
